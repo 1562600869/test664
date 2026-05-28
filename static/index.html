@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>内容热度追踪</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 24px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #1a1a2e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card h2::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 2px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e1e5eb;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .checkbox-item input {
+            width: auto;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f0f2f5;
+            color: #555;
+        }
+
+        .btn-secondary:hover {
+            background: #e4e6eb;
+        }
+
+        .btn-danger {
+            background: #ff4757;
+            color: white;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .btn-danger:hover {
+            background: #ff3838;
+        }
+
+        .topic-list {
+            list-style: none;
+        }
+
+        .topic-item {
+            padding: 14px;
+            border: 1px solid #e1e5eb;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .topic-item:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .topic-item.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        }
+
+        .topic-info h3 {
+            font-size: 15px;
+            margin-bottom: 6px;
+            color: #1a1a2e;
+        }
+
+        .topic-meta {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .platform-tags {
+            display: flex;
+            gap: 4px;
+            margin-top: 6px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .tag-weibo { background: #e8f0fd; color: #1890ff; }
+        .tag-wechat { background: #e6f7ed; color: #52c41a; }
+        .tag-zhihu { background: #fff1f0; color: #f5222d; }
+        .tag-bilibili { background: #fff7e6; color: #fa8c16; }
+        .tag-douyin { background: #f9f0ff; color: #722ed1; }
+
+        .trend-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .trend-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .trend-card.yesterday {
+            background: linear-gradient(135deg, #a8a8a8 0%, #6b6b6b 100%);
+        }
+
+        .trend-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .trend-label {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .trend-compare {
+            text-align: center;
+            padding: 16px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .trend-compare .up { color: #52c41a; font-weight: 600; }
+        .trend-compare .down { color: #f5222d; font-weight: 600; }
+
+        .content-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .content-table th,
+        .content-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #f0f2f5;
+        }
+
+        .content-table th {
+            background: #fafafa;
+            font-weight: 600;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .content-table td {
+            font-size: 14px;
+        }
+
+        .content-table tr:hover {
+            background: #fafafa;
+        }
+
+        .content-title {
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .content-title a {
+            color: #1890ff;
+            text-decoration: none;
+        }
+
+        .content-title a:hover {
+            text-decoration: underline;
+        }
+
+        .hot-value {
+            font-weight: 600;
+            color: #764ba2;
+        }
+
+        .rank {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .rank-1 { background: linear-gradient(135deg, #ffd700, #ffb800); color: white; }
+        .rank-2 { background: linear-gradient(135deg, #c0c0c0, #a8a8a8); color: white; }
+        .rank-3 { background: linear-gradient(135deg, #cd7f32, #b87333); color: white; }
+        .rank-other { background: #f0f2f5; color: #666; }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .section-header h2 {
+            margin-bottom: 0;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 28px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h3 {
+            font-size: 20px;
+            color: #1a1a2e;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .close-btn:hover {
+            color: #333;
+        }
+
+        .modal-footer {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 24px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔥 内容热度追踪</h1>
+            <p>跨平台内容热度监测与分析工具</p>
+        </header>
+
+        <div class="main-grid">
+            <div class="sidebar">
+                <div class="card">
+                    <div class="section-header">
+                        <h2>话题管理</h2>
+                        <button class="btn btn-secondary" onclick="openTopicModal()">+ 添加</button>
+                    </div>
+                    <ul class="topic-list" id="topicList">
+                        <li class="empty-state" style="list-style: none;">
+                            <p>暂无话题</p>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div id="noTopicSelected" class="card">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <h3>选择一个话题</h3>
+                        <p>从左侧选择或创建一个新话题开始追踪</p>
+                    </div>
+                </div>
+
+                <div id="topicDetail" class="hidden">
+                    <div class="card">
+                        <div class="section-header">
+                            <h2 id="topicTitle">话题详情</h2>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn btn-primary" onclick="openContentModal()">+ 录入内容</button>
+                                <button class="btn btn-danger" onclick="deleteTopic()">删除话题</button>
+                            </div>
+                        </div>
+                        <div class="platform-tags" id="topicPlatforms"></div>
+                    </div>
+
+                    <div class="card">
+                        <h2>热度趋势</h2>
+                        <div class="trend-section">
+                            <div class="trend-card yesterday">
+                                <div class="trend-value" id="yesterdayHot">0</div>
+                                <div class="trend-label">昨日总热度</div>
+                                <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;" id="yesterdayCnt">0 条内容</div>
+                            </div>
+                            <div class="trend-card">
+                                <div class="trend-value" id="todayHot">0</div>
+                                <div class="trend-label">今日总热度</div>
+                                <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;" id="todayCnt">0 条内容</div>
+                            </div>
+                        </div>
+                        <div class="trend-compare" id="trendCompare">
+                            请选择话题查看热度对比
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>内容列表（按热度排序）</h2>
+                        <table class="content-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 60px;">排名</th>
+                                    <th>标题</th>
+                                    <th style="width: 100px;">平台</th>
+                                    <th style="width: 120px;">热度值</th>
+                                    <th style="width: 160px;">录入时间</th>
+                                </tr>
+                            </thead>
+                            <tbody id="contentList">
+                            </tbody>
+                        </table>
+                        <div id="emptyContent" class="hidden empty-state">
+                            <p>暂无内容，点击右上角「录入内容」添加</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="topicModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>添加新话题</h3>
+                <button class="close-btn" onclick="closeTopicModal()">&times;</button>
+            </div>
+            <form id="topicForm">
+                <div class="form-group">
+                    <label>话题名称 *</label>
+                    <input type="text" id="topicName" required placeholder="例如：人工智能最新进展">
+                </div>
+                <div class="form-group">
+                    <label>关键词（逗号分隔）</label>
+                    <input type="text" id="topicKeywords" placeholder="例如：AI, 大模型, ChatGPT">
+                </div>
+                <div class="form-group">
+                    <label>监测平台 *</label>
+                    <div class="checkbox-group">
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="微博" class="platform-check"> 微博
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="微信" class="platform-check"> 微信
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="知乎" class="platform-check"> 知乎
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="B站" class="platform-check"> B站
+                        </label>
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="抖音" class="platform-check"> 抖音
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeTopicModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">创建话题</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="contentModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>录入内容</h3>
+                <button class="close-btn" onclick="closeContentModal()">&times;</button>
+            </div>
+            <form id="contentForm">
+                <div class="form-group">
+                    <label>内容标题 *</label>
+                    <input type="text" id="contentTitle" required placeholder="输入内容标题">
+                </div>
+                <div class="form-group">
+                    <label>内容URL *</label>
+                    <input type="url" id="contentUrl" required placeholder="https://...">
+                </div>
+                <div class="form-group">
+                    <label>平台 *</label>
+                    <select id="contentPlatform" required>
+                        <option value="">请选择平台</option>
+                        <option value="微博">微博</option>
+                        <option value="微信">微信</option>
+                        <option value="知乎">知乎</option>
+                        <option value="B站">B站</option>
+                        <option value="抖音">抖音</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>热度值（阅读量/点赞数等） *</label>
+                    <input type="number" id="contentHotValue" required min="0" placeholder="例如：125000">
+                </div>
+                <div class="form-group">
+                    <label>录入时间</label>
+                    <input type="datetime-local" id="contentRecordedAt">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeContentModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+        let topics = [];
+        let currentTopicId = null;
+
+        function formatNumber(num) {
+            if (num >= 100000000) {
+                return (num / 100000000).toFixed(1) + '亿';
+            } else if (num >= 10000) {
+                return (num / 10000).toFixed(1) + '万';
+            }
+            return num.toLocaleString();
+        }
+
+        function getPlatformClass(platform) {
+            const map = {
+                '微博': 'weibo',
+                '微信': 'wechat',
+                '知乎': 'zhihu',
+                'B站': 'bilibili',
+                '抖音': 'douyin'
+            };
+            return map[platform] || '';
+        }
+
+        async function loadTopics() {
+            try {
+                const res = await fetch(`${API_BASE}/api/topics`);
+                topics = await res.json();
+                renderTopicList();
+            } catch (err) {
+                console.error('加载话题失败:', err);
+            }
+        }
+
+        function renderTopicList() {
+            const list = document.getElementById('topicList');
+            if (topics.length === 0) {
+                list.innerHTML = '<li class="empty-state" style="list-style: none; padding: 20px;"><p>暂无话题</p></li>';
+                return;
+            }
+
+            list.innerHTML = topics.map(topic => `
+                <li class="topic-item ${topic.id === currentTopicId ? 'active' : ''}" onclick="selectTopic(${topic.id})">
+                    <div class="topic-info">
+                        <h3>${topic.name}</h3>
+                        <div class="platform-tags">
+                            ${topic.platforms.map(p => `<span class="tag tag-${getPlatformClass(p)}">${p}</span>`).join('')}
+                        </div>
+                        <div class="topic-meta">关键词: ${topic.keywords.join(', ') || '无'}</div>
+                    </div>
+                </li>
+            `).join('');
+        }
+
+        async function selectTopic(topicId) {
+            currentTopicId = topicId;
+            renderTopicList();
+            
+            const topic = topics.find(t => t.id === topicId);
+            if (!topic) return;
+
+            document.getElementById('noTopicSelected').classList.add('hidden');
+            document.getElementById('topicDetail').classList.remove('hidden');
+            
+            document.getElementById('topicTitle').textContent = topic.name;
+            document.getElementById('topicPlatforms').innerHTML = topic.platforms.map(p => 
+                `<span class="tag tag-${getPlatformClass(p)}">${p}</span>`
+            ).join('');
+
+            await Promise.all([
+                loadTrend(topicId),
+                loadContents(topicId)
+            ]);
+        }
+
+        async function loadTrend(topicId) {
+            try {
+                const res = await fetch(`${API_BASE}/api/trend?topic_id=${topicId}`);
+                const trends = await res.json();
+                
+                const yesterday = trends[0] || { total_hot: 0, content_count: 0 };
+                const today = trends[1] || { total_hot: 0, content_count: 0 };
+
+                document.getElementById('yesterdayHot').textContent = formatNumber(yesterday.total_hot);
+                document.getElementById('yesterdayCnt').textContent = `${yesterday.content_count} 条内容`;
+                document.getElementById('todayHot').textContent = formatNumber(today.total_hot);
+                document.getElementById('todayCnt').textContent = `${today.content_count} 条内容`;
+
+                const compareEl = document.getElementById('trendCompare');
+                if (yesterday.total_hot === 0) {
+                    compareEl.innerHTML = '<span>昨日无数据，今日新增 ' + formatNumber(today.total_hot) + ' 热度</span>';
+                } else {
+                    const diff = today.total_hot - yesterday.total_hot;
+                    const percent = ((diff / yesterday.total_hot) * 100).toFixed(1);
+                    if (diff >= 0) {
+                        compareEl.innerHTML = `<span class="up">↑ 较昨日增长 ${formatNumber(diff)} (${percent}%)</span>`;
+                    } else {
+                        compareEl.innerHTML = `<span class="down">↓ 较昨日下降 ${formatNumber(-diff)} (${Math.abs(percent)}%)</span>`;
+                    }
+                }
+            } catch (err) {
+                console.error('加载趋势失败:', err);
+            }
+        }
+
+        async function loadContents(topicId) {
+            try {
+                const res = await fetch(`${API_BASE}/api/contents?topic_id=${topicId}`);
+                const contents = await res.json();
+                
+                const tbody = document.getElementById('contentList');
+                const emptyEl = document.getElementById('emptyContent');
+
+                if (contents.length === 0) {
+                    tbody.innerHTML = '';
+                    emptyEl.classList.remove('hidden');
+                    return;
+                }
+
+                emptyEl.classList.add('hidden');
+                tbody.innerHTML = contents.map((c, idx) => `
+                    <tr>
+                        <td><span class="rank ${idx < 3 ? 'rank-' + (idx + 1) : 'rank-other'}">${idx + 1}</span></td>
+                        <td><div class="content-title"><a href="${c.url}" target="_blank">${c.title}</a></div></td>
+                        <td><span class="tag tag-${getPlatformClass(c.platform)}">${c.platform}</span></td>
+                        <td class="hot-value">${formatNumber(c.hot_value)}</td>
+                        <td style="font-size: 12px; color: #888;">${c.recorded_at}</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error('加载内容失败:', err);
+            }
+        }
+
+        function openTopicModal() {
+            document.getElementById('topicModal').classList.add('show');
+            document.getElementById('topicForm').reset();
+        }
+
+        function closeTopicModal() {
+            document.getElementById('topicModal').classList.remove('show');
+        }
+
+        document.getElementById('topicForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('topicName').value.trim();
+            const keywords = document.getElementById('topicKeywords').value.split(',').map(k => k.trim()).filter(k => k);
+            const platforms = Array.from(document.querySelectorAll('.platform-check:checked')).map(c => c.value);
+
+            if (!name) {
+                alert('请输入话题名称');
+                return;
+            }
+            if (platforms.length === 0) {
+                alert('请至少选择一个平台');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/topics`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, keywords, platforms })
+                });
+
+                if (res.ok) {
+                    closeTopicModal();
+                    await loadTopics();
+                } else {
+                    const err = await res.text();
+                    alert('创建失败: ' + err);
+                }
+            } catch (err) {
+                alert('创建失败: ' + err.message);
+            }
+        });
+
+        function openContentModal() {
+            document.getElementById('contentModal').classList.add('show');
+            document.getElementById('contentForm').reset();
+            
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('contentRecordedAt').value = now.toISOString().slice(0, 16);
+        }
+
+        function closeContentModal() {
+            document.getElementById('contentModal').classList.remove('show');
+        }
+
+        document.getElementById('contentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const title = document.getElementById('contentTitle').value.trim();
+            const url = document.getElementById('contentUrl').value.trim();
+            const platform = document.getElementById('contentPlatform').value;
+            const hotValue = parseInt(document.getElementById('contentHotValue').value);
+            let recordedAt = document.getElementById('contentRecordedAt').value;
+            
+            if (recordedAt) {
+                recordedAt = recordedAt.replace('T', ' ') + ':00';
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/api/contents`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        topic_id: currentTopicId,
+                        title,
+                        url,
+                        platform,
+                        hot_value: hotValue,
+                        recorded_at: recordedAt
+                    })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    closeContentModal();
+                    await Promise.all([
+                        loadTrend(currentTopicId),
+                        loadContents(currentTopicId)
+                    ]);
+                    if (res.status === 200) {
+                        alert('检测到重复URL，已更新热度值！');
+                    }
+                } else {
+                    const err = await res.text();
+                    alert('保存失败: ' + err);
+                }
+            } catch (err) {
+                alert('保存失败: ' + err.message);
+            }
+        });
+
+        async function deleteTopic() {
+            if (!confirm('确定要删除此话题吗？相关内容也会被删除。')) return;
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/topics/${currentTopicId}`, {
+                    method: 'DELETE'
+                });
+
+                if (res.ok) {
+                    currentTopicId = null;
+                    document.getElementById('noTopicSelected').classList.remove('hidden');
+                    document.getElementById('topicDetail').classList.add('hidden');
+                    await loadTopics();
+                } else {
+                    alert('删除失败');
+                }
+            } catch (err) {
+                alert('删除失败: ' + err.message);
+            }
+        }
+
+        loadTopics();
+    </script>
+</body>
+</html>
